@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>5マスランゲーム</title>
+<style>
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    margin: 0;
+    background: #fff;
+    color: #000;
+    font-family: monospace;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    touch-action: none;
+}
+
+#game {
+    width: min(90vw, 420px);
+}
+
+#info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 20px;
+    margin-bottom: 8px;
+}
+
+#field {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 5 / 9;
+    border: 3px solid #000;
+    overflow: hidden;
+    background: #fff;
+}
+
+.cell {
+    position: absolute;
+    width: 20%;
+    height: 11.111%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: clamp(24px, 8vw, 38px);
+    font-weight: bold;
+    line-height: 1;
+}
+
+.player {
+    bottom: 5%;
+    transition: left 0.08s;
+}
+
+.object {
+    transition: top 0.03s linear;
+}
+
+#message {
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.9);
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-size: 24px;
+    text-align: center;
+}
+
+#message button {
+    margin-top: 20px;
+    padding: 10px 30px;
+    background: #fff;
+    color: #000;
+    border: 2px solid #000;
+    font-family: monospace;
+    font-size: 18px;
+}
+
+#controls {
+    display: flex;
+    margin-top: 12px;
+    gap: 10px;
+}
+
+.control {
+    flex: 1;
+    height: 65px;
+    background: #fff;
+    border: 2px solid #000;
+    font-size: 30px;
+    user-select: none;
+}
+
+.control:active {
+    background: #000;
+    color: #fff;
+}
+</style>
+</head>
+
+<body>
+
+<div id="game">
+    <div id="info">
+        <span>SCORE: <span id="score">0</span></span>
+        <span>LIFE: <span id="life">3</span></span>
+    </div>
+
+    <div id="field">
+        <div id="player" class="cell player">▲</div>
+
+        <div id="message">
+            <div>GAME OVER</div>
+            <div>SCORE: <span id="finalScore">0</span></div>
+            <button onclick="restartGame()">RESTART</button>
+        </div>
+    </div>
+
+    <div id="controls">
+        <button class="control" id="leftButton">←</button>
+        <button class="control" id="rightButton">→</button>
+    </div>
+</div>
+
+<script>
+const field = document.getElementById("field");
+const player = document.getElementById("player");
+const scoreElement = document.getElementById("score");
+const lifeElement = document.getElementById("life");
+const message = document.getElementById("message");
+const finalScore = document.getElementById("finalScore");
+
+let playerLane = 2;
+let score = 0;
+let life = 3;
+let objects = [];
+let running = true;
+let lastTime = performance.now();
+let spawnTimer = 0;
+let spawnInterval = 800;
+let speed = 0.30;
+
+function movePlayer(direction) {
+    if (!running) return;
+
+    playerLane += direction;
+
+    if (playerLane < 0) playerLane = 0;
+    if (playerLane > 4) playerLane = 4;
+
+    player.style.left = `${playerLane * 20}%`;
+}
+
+function spawnObject() {
+    const object = document.createElement("div");
+    object.className = "cell object";
+
+    const isReward = Math.random() < 0.28;
+    const lane = Math.floor(Math.random() * 5);
+
+    object.textContent = isReward ? "◆" : "▫";
+    object.dataset.type = isReward ? "reward" : "box";
+    object.dataset.lane = lane;
+    object.style.left = `${lane * 20}%`;
+    object.style.top = "-12%";
+
+    field.appendChild(object);
+
+    objects.push({
+        element: object,
+        lane: lane,
+        y: -12,
+        type: isReward ? "reward" : "box"
+    });
+}
+
+function update(time) {
+    if (!running) return;
+
+    const delta = Math.min((time - lastTime) / 16.67, 3);
+    lastTime = time;
+
+    spawnTimer += delta * 16.67;
+
+    if (spawnTimer >= spawnInterval) {
+        spawnTimer = 0;
+        spawnObject();
+
+        if (spawnInterval > 350) {
+            spawnInterval -= 3;
+        }
+
+        speed += 0.0005;
+    }
+
+    for (let i = objects.length - 1; i >= 0; i--) {
+        const object = objects[i];
+
+        object.y += speed * delta;
+        object.element.style.top = `${object.y}%`;
+
+        if (
+            object.lane === playerLane &&
+            object.y > 72 &&
+            object.y < 91
+        ) {
+            if (object.type === "reward") {
+                score += 10;
+                scoreElement.textContent = score;
+                removeObject(i);
+                continue;
+            }
+
+            life--;
+            lifeElement.textContent = life;
+            removeObject(i);
+
+            if (life <= 0) {
+                gameOver();
+                return;
+            }
+        }
+
+        if (object.y > 105) {
+            removeObject(i);
+        }
+    }
+
+    requestAnimationFrame(update);
+}
+
+function removeObject(index) {
+    objects[index].element.remove();
+    objects.splice(index, 1);
+}
+
+function gameOver() {
+    running = false;
+    finalScore.textContent = score;
+    message.style.display = "flex";
+}
+
+function restartGame() {
+    for (const object of objects) {
+        object.element.remove();
+    }
+
+    objects = [];
+    playerLane = 2;
+    score = 0;
+    life = 3;
+    spawnTimer = 0;
+    spawnInterval = 800;
+    speed = 0.30;
+    running = true;
+
+    scoreElement.textContent = "0";
+    lifeElement.textContent = "3";
+    message.style.display = "none";
+
+    player.style.left = "40%";
+
+    lastTime = performance.now();
+    requestAnimationFrame(update);
+}
+
+document.addEventListener("keydown", event => {
+    if (event.key === "ArrowLeft" || event.key === "a") {
+        movePlayer(-1);
+    }
+
+    if (event.key === "ArrowRight" || event.key === "d") {
+        movePlayer(1);
+    }
+
+    if (event.key === "r" && !running) {
+        restartGame();
+    }
+});
+
+document.getElementById("leftButton").addEventListener(
+    "touchstart",
+    event => {
+        event.preventDefault();
+        movePlayer(-1);
+    },
+    { passive: false }
+);
+
+document.getElementById("rightButton").addEventListener(
+    "touchstart",
+    event => {
+        event.preventDefault();
+        movePlayer(1);
+    },
+    { passive: false }
+);
+
+document.getElementById("leftButton").addEventListener(
+    "mousedown",
+    () => movePlayer(-1)
+);
+
+document.getElementById("rightButton").addEventListener(
+    "mousedown",
+    () => movePlayer(1)
+);
+
+player.style.left = "40%";
+requestAnimationFrame(update);
+</script>
+
+</body>
+</html>
