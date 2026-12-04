@@ -45,7 +45,8 @@ body {
 .cell {
     position: absolute;
     width: 20%;
-    aspect-ratio: 1 / 1;
+    height: 0;
+    padding-bottom: 20%;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -54,17 +55,14 @@ body {
     line-height: 1;
 }
 
+.object {
+    border: 2px solid #000;
+    font-size: 0;
+}
+
 .player {
     bottom: 5%;
     transition: left 0.08s;
-}
-
-.object {
-    width: 20%;
-    height: auto;
-    aspect-ratio: 1 / 1;
-    border: 2px solid #000;
-    font-size: 0;
 }
 
 #message {
